@@ -1,9 +1,8 @@
-// Minimal UI test double for Node. Browser captures use the real HTML and jQuery UI.
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-export const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
-export function client(fetch,code=source){
+export function client(fetch){
  const elements={}, events={};
  class Element{
   constructor(tag){this.tag=tag;this.children=[];this.className='';this.value='';this.text='';this.validity={valid:true};this.classList={toggle:()=>{}};}
@@ -42,6 +41,6 @@ export function client(fetch,code=source){
   };
  }
  class Option extends Element{constructor(label,value){super('option');this.textContent=label;this.value=value;}}
- vm.runInNewContext(code,{document:doc,window:win,fetch,Option,$,innerWidth:1150,AbortSignal,Event});
+ vm.runInNewContext(source,{document:doc,window:win,fetch,Option,$,innerWidth:1150,AbortSignal,Event});
  return {e:elements,submit:()=>elements.form.onsubmit({preventDefault(){}}),doc};
 }

@@ -1,4 +1,3 @@
-"""Снимки в установленном Edge или Chrome. Данные принадлежат только временному серверу."""
 import os
 import shutil
 import subprocess

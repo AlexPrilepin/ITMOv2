@@ -1,4 +1,3 @@
-// Подключается только в процессе сборки скриншотов. Страница приложения остаётся без тестового режима.
 (async () => {
   const scenario = location.pathname.slice(1);
   const one = sel => document.querySelector(sel);
@@ -10,7 +9,6 @@
     }
     throw Error(msg);
   }
-  // Отчёт поступает на временный тестовый сервер. Скриншот сохраняет сам браузер.
   const originalFetch = window.fetch.bind(window);
   const report = msg => originalFetch('/capture-result',{method:'POST',body:msg});
   const text='Защитить практику 8';

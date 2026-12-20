@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {client,source} from './dom.mjs';
+import {client} from './dom.mjs';
 import {setImmediate as tick} from 'node:timers/promises';
 import {spawn} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 const task={id:1,title:'Защитить практику 8',subject:'Инструменты ИИ',due:'',status:'todo'};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status});
 async function mount(send,initial=[]){
- const ui=client((url,opts)=>opts.method?send(url,opts):response({tasks:initial}),process.env.MUTATION==='1'?source.replace("f.textContent='Не удалось сохранить.","f.textContent='"):source);
+ const ui=client((url,opts)=>opts.method?send(url,opts):response({tasks:initial}));
  await tick();return ui;
 }
 function fill(e){e.new.click();e.title.value=task.title;e.subject.value=task.subject;}

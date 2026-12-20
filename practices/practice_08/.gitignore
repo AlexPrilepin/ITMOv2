@@ -1,7 +1,7 @@
 *.sqlite*
 *.db
+*.zip
 __pycache__/
 .venv/
 .env
-tmp*/
-*.zip
+data/

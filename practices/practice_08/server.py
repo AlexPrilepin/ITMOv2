@@ -1,4 +1,3 @@
-"""Учебная доска одного пользователя. Только стандартная библиотека Python."""
 import argparse
 import json
 import re
@@ -78,6 +77,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == '/favicon.ico':
+            return self.send_bytes(204, b'', 'image/x-icon')
         if path == '/api/tasks':
             with closing(connect(self.server.db)) as con:
                 rows = con.execute('SELECT * FROM tasks ORDER BY id DESC')
@@ -117,18 +118,25 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = write_task
 
 
-def create(db, port=0, demo=False):
+def create(db, port=0, demo=False, host='127.0.0.1'):
     init(db, demo)
-    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     server.db = db
     return server
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--demo', action='store_true', help='Отдельная база с семью примерами')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--demo', action='store_true', help='Отдельная база с примерами')
+    mode.add_argument('--db', type=Path, help='Файл базы задач')
+    parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8080)
     args = parser.parse_args()
-    with create(ROOT / ('demo.sqlite' if args.demo else 'tasks.sqlite'), args.port, args.demo) as app:
-        print(f'http://127.0.0.1:{app.server_port}/', flush=True)
-        app.serve_forever()
+    db = args.db or ROOT / ('demo.sqlite' if args.demo else 'tasks.sqlite')
+    with create(db, args.port, args.demo, args.host) as app:
+        print(f'http://{args.host}:{app.server_port}/', flush=True)
+        try:
+            app.serve_forever()
+        except KeyboardInterrupt:
+            pass

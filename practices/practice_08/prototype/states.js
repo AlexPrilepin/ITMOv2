@@ -1,4 +1,3 @@
-// Offline interaction prototype. No network and no real storage.
 const controls=document.getElementById('states');
 let example=[],mode='empty',sequence=0;
 const demo={title:'Защитить практику 8',subject:'Инструменты ИИ',status:'todo',due:''};
