@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Семестр · Учебная доска</title>
+<link rel="stylesheet" href="../web/vendor/jquery-ui.min.css">
+<link rel="stylesheet" href="../web/theme.css">
+<script defer src="../web/vendor/jquery.min.js"></script>
+<script defer src="../web/vendor/jquery-ui.min.js"></script>
+<script defer src="states.js"></script>
+<script defer src="../web/app.js"></script>
+<style>#states{background:#202439;color:white;padding:14px 4%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+#states button{color:white;background:#363e5e;border:1px solid #727999;border-radius:8px;padding:8px 13px;cursor:pointer}
+#states button:hover{background:#5146c8}
+#states span{margin-right:auto}
+</style></head>
+<body>
+<nav id="states"><span>Прототип · данные временные</span>
+<button value="empty">Пусто</button><button value="input">Ввод</button><button value="wait">Загрузка</button><button value="success">Успех</button><button value="error">Ошибка</button></nav>
+<header><div class="wrap top">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#5346cf"/><path d="m7 15 11-6 11 6-11 6z" fill="white"/><path d="m8 20 10 5 10-5M8 24 18 29 28 24" fill="none" stroke="#d8d3ff" stroke-width="1.8" stroke-linejoin="round"/></svg>Семестр</div>
+<div class="date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v5m8-5v5"/></svg><time id="today"></time></div>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1>Мои задачи</h1><div class="progressline"><span id="amount"></span><div id="progress" aria-label="Выполнено задач"></div></div></div>
+<button class="primary" id="new" disabled><span aria-hidden="true">＋</span> Новая задача</button></div>
+<div class="tools">
+<label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
+<select id="filter" aria-label="Фильтр по предмету"><option value="">Все предметы</option></select>
+<button id="reset" hidden>Сбросить</button>
+</div>
+<div id="notice" role="status" aria-live="polite">Загружаем задачи…</div>
+<button id="retry" hidden>Повторить загрузку</button>
+<div class="board" id="board"></div>
+</main>
+<div id="dialog" title="Новая задача" hidden>
+<form novalidate id="form">
+<label for="title">Название задачи <span>*</span></label>
+<input id="title" autocomplete="off" required placeholder="Например, подготовить доклад" maxlength="90" aria-describedby="feedback">
+<label for="subject">Предмет <span>*</span></label>
+<input id="subject" list="subjects" required autocomplete="off" placeholder="Например, математика" maxlength="36" aria-describedby="feedback">
+<datalist id="subjects"></datalist>
+<div class="pair">
+<div><label for="due">Срок</label><input type="date" id="due" min="0001-01-01" max="9999-12-31"></div>
+<div><label for="status">Статус</label><select id="status"><option value="todo">К выполнению</option><option value="doing">В работе</option><option value="done">Готово</option></select></div>
+</div>
+<div id="feedback" role="alert"></div>
+<div class="actions"><button type="button" id="cancel">Отмена</button><button class="primary" type="submit" id="save">Создать задачу</button></div>
+</form></div>
+</body></html>
