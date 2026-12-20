@@ -1,0 +1,40 @@
+node --test tests/client.test.mjs
+✔ empty response → empty lanes, open and cancel dialog (34.792167ms)
+✔ required fields and invalid input send no request (2.451151ms)
+✔ pending → repeated form events → exactly one POST and one visible card (3.341254ms)
+✔ server error → retry retains text and creates task (3.121966ms)
+✔ load failure → retry button → cards (2.715718ms)
+✔ search, clear, filter subject and edit status (3.193453ms)
+127.0.0.1 - - [20/Dec/2026 18:09:08] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 18:09:08] "POST /api/tasks HTTP/1.1" 201 -
+127.0.0.1 - - [20/Dec/2026 18:09:08] "GET /api/tasks HTTP/1.1" 200 -
+✔ client + temporary real Python HTTP + SQLite → create and load again (141.460713ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 399.526261
+
+python -m unittest -v test_api
+test_create_and_edit (test_api.TaskAPI.test_create_and_edit) ... 127.0.0.1 - - [20/Dec/2026 18:09:09] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 18:09:09] "POST /api/tasks HTTP/1.1" 201 -
+127.0.0.1 - - [20/Dec/2026 18:09:09] "PUT /api/tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 18:09:09] "GET /api/tasks HTTP/1.1" 200 -
+ok
+test_missing (test_api.TaskAPI.test_missing) ... 127.0.0.1 - - [20/Dec/2026 18:09:09] "PUT /api/tasks/55 HTTP/1.1" 404 -
+ok
+test_reject (test_api.TaskAPI.test_reject) ... 127.0.0.1 - - [20/Dec/2026 18:09:10] "POST /api/tasks HTTP/1.1" 400 -
+127.0.0.1 - - [20/Dec/2026 18:09:10] "POST /api/tasks HTTP/1.1" 400 -
+127.0.0.1 - - [20/Dec/2026 18:09:10] "POST /api/tasks HTTP/1.1" 400 -
+127.0.0.1 - - [20/Dec/2026 18:09:10] "POST /api/tasks HTTP/1.1" 400 -
+127.0.0.1 - - [20/Dec/2026 18:09:10] "GET /api/tasks HTTP/1.1" 200 -
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.540s
+
+OK
+
