@@ -1,0 +1,636 @@
+{
+  "name": "7.2 | Weekly | Checked",
+  "nodes": [
+    {
+      "id": "15494d34-f93e-4d71-b534-ee6565c5b194",
+      "name": "Monday",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * MON"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "808b0a47-bf95-4f5f-bc95-b9fdb3202408",
+      "name": "Manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4620a2d0-7467-4395-8868-a61d46c0a757",
+      "name": "Week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The automatic report always uses the last completed calendar week.\nconst showCurrentOnManualRun=false;\nconst current=$execution.mode===\"manual\" && showCurrentOnManualRun;\nconst end=current ? $now.startOf('week').plus({weeks:1}) : $now.startOf('week');\nconst start=end.minus({weeks:1});\nconst week=start.toISODate(), last=end.minus({days:1}).toISODate();\nconst range=start.toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss'Z'\")+'..'+end.minus({seconds:1}).toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss'Z'\");\nconst queries=['is:issue created:','is:issue closed:','is:pr created:','is:pr merged:'].map(q=>\n  'https://api.github.com/search/issues?per_page=100&q='+encodeURIComponent('repo:'+\"AlexPrilepin/itmo-practice7-demo\"+' '+q+range));\nreturn [{json:{week,last,prev:start.minus({weeks:1}).toISODate(),queries,current}}];\n"
+      }
+    },
+    {
+      "id": "0d8f7fcc-9101-4af8-9c36-f3ad3462c7c1",
+      "name": "Opened issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Week').first().json.queries[0] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "0e3a7772-f1f6-4686-9727-ea482c60876a",
+      "name": "Closed issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Week').first().json.queries[1] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "33c9dcf9-ce3c-46ba-8eb8-7c6bb2c20aac",
+      "name": "Opened PRs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Week').first().json.queries[2] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "1b4ae8fb-fe3c-4307-b9b7-ace72b7c1f4d",
+      "name": "Merged PRs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Week').first().json.queries[3] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "ee7d6f06-c773-4576-aebb-bb191ce74f46",
+      "name": "Stats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const w=$('Week').first().json;\nconst names=['Opened issues','Closed issues','Opened PRs','Merged PRs'];\nconst list=names.map(n=>{\n const r=$(n).first().json;\n if(r.incomplete_results || !Array.isArray(r.items) || r.items.length!==r.total_count)\n   throw Error('Incomplete GitHub search: '+n+' (limit 100)');\n return r.items;\n});\nconst totals=list.map(arr=>arr.length);\nconst types=Object.create(null), authors=Object.create(null);\nfunction count(group,key,k){group[key]??=[0,0,0,0];group[key][k]++;}\nlist.forEach((arr,k)=>arr.forEach(item=>{\n const labels=item.labels.map(l=>typeof l==='string'?l:l.name);\n const type=k>=2?'PR':['needs-triage','bug','task','feature','feature-request'].find(v=>labels.includes(v))??'без типа';\n count(types,type==='feature-request'?'feature':type,k);\n count(authors,item.user?.login??'unknown',k);\n}));\nreturn [{json:{week:w.week,last:w.last,prev:w.prev,current:w.current,totals,types,authors}}];\n"
+      }
+    },
+    {
+      "id": "66160c19-4cc4-4fd3-92d0-8097a911cfcf",
+      "name": "Previous",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "weekly_stats"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "week",
+              "keyValue": "={{ $json.prev }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "943f6c7e-1bbe-447a-958c-c738e0b666fc",
+      "name": "Delta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s=$('Stats').first().json;\nconst old=$input.all().filter(x=>x.json.week===s.prev);\nif(old.length>1) throw Error('Previous week has duplicate rows');\nconst prev=old.length?JSON.parse(old[0].json.snapshot):null;\nif(prev && (prev.week!==s.prev || prev.current || prev.totals?.length!==4 || !prev.totals.every(n=>Number.isInteger(n)&&n>=0))) throw Error('Bad baseline or unfinished week');\nconst diff=prev?s.totals.map((n,i)=>n-prev.totals[i]):null;\nreturn [{json:{...s,diff,baseline:prev?(prev.test?'тестовая запись':'сохранённая неделя'):'нет данных'}}];\n"
+      }
+    },
+    {
+      "id": "0b684616-3cc9-43e3-8378-6451711f8d2a",
+      "name": "Save week",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": false,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "weekly_stats"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "week",
+              "keyValue": "={{ $json.week }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "week": "={{ $json.week }}",
+            "snapshot": "={{ JSON.stringify($('Stats').first().json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "week",
+              "displayName": "week",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "snapshot",
+              "displayName": "snapshot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d63f70e-8c32-466a-9326-ac43d6774854",
+      "name": "Weekly AI",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Choose the two sentences for a concise Russian weekly report. Pick ONE A code for the most informative result and ONE B code for the largest absolute change. Prefer issues in ties. Output only the two codes in order, separated by a space. No explanation.\nResults\n{{ $json.a }}\nChanges\n{{ $json.b }}\nMetrics (total, signed change)\n{{ JSON.stringify($json.metrics) }}\nTwo codes:",
+        "batching": {}
+      }
+    },
+    {
+      "id": "d09389de-0f72-4b69-8fe8-91ef9a5a87ba",
+      "name": "Weekly AI model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        208
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "llama3.2:3b"
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokens": 256,
+          "timeout": 120000,
+          "maxRetries": 0
+        }
+      }
+    },
+    {
+      "id": "fa2124b8-9ec1-4034-a401-5e83547ddf38",
+      "name": "HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Delta').first().json;\nconst {results, changes} = $('Facts').first().json;\nconst text = String($json.text ?? $json.output ?? '').normalize('NFKC').toUpperCase();\nconst codes = text.replace(/А/g,'A').replace(/В/g,'B');\nconst norm = v => v.toUpperCase().replace(/Ё/g,'Е').replace(/[^A-ZА-Я0-9]+/g,' ').trim();\nfunction choose(group, list) {\n  const ids = new Set();\n  for (const m of codes.matchAll(/(?:^|[^A-ZА-Я])([AB])[\\s.:_#\"'=-]*(\\d+)(?!\\d)/g)) {\n    const i = Number(m[2]) - 1;\n    if (m[1] === group && i >= 0 && i < list.length) ids.add(i);\n  }\n  if (ids.size === 1) return list[[...ids][0]];\n  const matches = list.filter(v => norm(text).includes(norm(v)));\n  return matches.length === 1 ? matches[0] : null;\n}\nif (!results?.length || !changes?.length) throw Error('Empty fact list');\nconst a = choose('A', results), b = choose('B', changes);\nconst source = a && b ? 'model' : 'table';\nconst heading = source === 'model' ? 'AI-комментарий недели' : 'Сводка по таблице (ответ модели не распознан)';\nconst note = source === 'model' ? a+' '+b : results[0]+' '+changes[0];\nconst esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');\nconst row=(name,a)=>'<tr>'+[name,...a].map(v=>'<td style=\"padding:7px;border:1px solid #bacbdc\">'+esc(v)+'</td>').join('')+'</tr>';\nconst table=(head,rows)=>'<h3>'+head+'</h3><table style=\"border-collapse:collapse\">'+row('Группа',['Issues созданы','Issues закрыты','PR открыты','PR слиты'])+rows+'</table>';\nconst lines=o=>Object.entries(o).sort().map(([k,v])=>row(k,v)).join('')||row('Нет событий',[0,0,0,0]);\nconst title=(s.current?'[Демо, неделя не завершена] ':'')+\"AlexPrilepin/itmo-practice7-demo\"+' · '+s.week+' — '+s.last;\nconst html='<div style=\"font-family:Arial,sans-serif;color:#142f4c\"><h2>'+esc(title)+'</h2>'+\n table('Объёмы',row('Всего',s.totals)+row('Δ',s.diff?s.diff.map(n=>n>0?'+'+n:n):Array(4).fill('н/д')))+\n '<p>Сравнение с '+esc(s.prev)+' · '+esc(s.baseline)+'</p>'+table('По типу',lines(s.types))+table('По автору',lines(s.authors))+\n '<h3>'+esc(heading)+'</h3><p>'+esc(note)+'</p></div>';\nreturn [{json:{title,html,note,source}}];\n"
+      }
+    },
+    {
+      "id": "25a00272-e0be-4e2c-a308-4a03774dc359",
+      "name": "Gmail",
+      "webhookId": "5569ba5b-96e4-4d95-a135-e5d94a8fd7a6",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "sendTo": "replace@example.invalid",
+        "subject": "={{ $json.title }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "808e0093-7fe1-481e-8a85-644c640229d5",
+      "name": "Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Delta').first().json;\nconst names = ['Новых задач', 'Закрытых задач', 'Открытых PR', 'Слитых PR'];\nconst counts = ['Создано задач', 'Закрыто задач', 'Открыто PR', 'Слито PR'];\nconst metrics = counts.map((name,i) => ({name, total:s.totals[i], delta:s.diff?.[i] ?? null}));\nconst present = metrics.filter(m => m.total > 0).sort((a,b) => b.total-a.total);\nconst results = present.map(m => 'За неделю ' + m.name[0].toLowerCase() + m.name.slice(1) + ' — ' + m.total + '.');\nif (!present.length) {\n  results.push('За неделю никто не создавал и не закрывал задачи, не открывал и не объединял PR.',\n               'За неделю в репозитории не зафиксировано событий по четырём показателям.');\n}\nconst changes = [];\nif (!s.diff) changes.push('Сравнение недоступно, данных за предыдущую неделю нет.');\nelse {\n  const base = s.baseline === 'тестовая запись' ? 'с тестовой неделей' : 'с предыдущей неделей';\n  const order = [0,1,2,3].filter(i => s.diff[i] !== 0)\n    .sort((a,b) => Math.abs(s.diff[b])-Math.abs(s.diff[a]));\n  for (const i of order) {\n    const d = s.diff[i];\n    changes.push(names[i] + ' на ' + Math.abs(d) + (d > 0 ? ' больше' : ' меньше') + ' по сравнению ' + base + '.');\n  }\n  if (!order.length) changes.push('По сравнению ' + base + ' все четыре показателя остались прежними.');\n}\nconst variants = (items,prefix) => items.map((line,i) => '['+prefix+(i+1)+'] '+line).join('\\n');\nreturn [{json:{metrics, results, changes, a:variants(results,'A'), b:variants(changes,'B')}}];"
+      }
+    },
+    {
+      "id": "aff9313b-a1b8-4e5d-a2a6-eedc947219f9",
+      "name": "This week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "// The automatic report always uses the last completed calendar week.\nconst showCurrentOnManualRun=true;\nconst current=$execution.mode===\"manual\" && showCurrentOnManualRun;\nconst end=current ? $now.startOf('week').plus({weeks:1}) : $now.startOf('week');\nconst start=end.minus({weeks:1});\nconst week=start.toISODate(), last=end.minus({days:1}).toISODate();\nconst range=start.toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss'Z'\")+'..'+end.minus({seconds:1}).toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss'Z'\");\nconst queries=['is:issue created:','is:issue closed:','is:pr created:','is:pr merged:'].map(q=>\n  'https://api.github.com/search/issues?per_page=100&q='+encodeURIComponent('repo:'+\"AlexPrilepin/itmo-practice7-demo\"+' '+q+range));\nreturn [{json:{week,last,prev:start.minus({weeks:1}).toISODate(),queries,current}}];\n"
+      }
+    },
+    {
+      "id": "f109310b-ec39-4a81-95f8-efa0123c4870",
+      "name": "New issues now",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        -260
+      ],
+      "parameters": {
+        "url": "={{ $('This week').first().json.queries[0] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "bd97e8d6-71f1-4789-bbdb-e4a2b416b476",
+      "name": "Closed issues now",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -260
+      ],
+      "parameters": {
+        "url": "={{ $('This week').first().json.queries[1] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "cc443754-bfb6-452a-b4ed-c105a0f1a876",
+      "name": "New PRs now",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        -260
+      ],
+      "parameters": {
+        "url": "={{ $('This week').first().json.queries[2] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "f33fe2fe-5ef4-410b-ad06-09764a49539c",
+      "name": "Merged PRs now",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        -260
+      ],
+      "parameters": {
+        "url": "={{ $('This week').first().json.queries[3] }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      }
+    },
+    {
+      "id": "90fa5f2c-4c91-4d8e-8420-2a35eacf660a",
+      "name": "Preview groups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "const w=$('This week').first().json;\nconst names=['New issues now','Closed issues now','New PRs now','Merged PRs now'];\nconst list=names.map(n=>{\n const r=$(n).first().json;\n if(r.incomplete_results || !Array.isArray(r.items) || r.items.length!==r.total_count)\n   throw Error('Incomplete GitHub search: '+n+' (limit 100)');\n return r.items;\n});\nconst totals=list.map(arr=>arr.length);\nconst types=Object.create(null), authors=Object.create(null);\nfunction count(group,key,k){group[key]??=[0,0,0,0];group[key][k]++;}\nlist.forEach((arr,k)=>arr.forEach(item=>{\n const labels=item.labels.map(l=>typeof l==='string'?l:l.name);\n const type=k>=2?'PR':['needs-triage','bug','task','feature','feature-request'].find(v=>labels.includes(v))??'без типа';\n count(types,type==='feature-request'?'feature':type,k);\n count(authors,item.user?.login??'unknown',k);\n}));\nreturn [{json:{week:w.week,last:w.last,prev:w.prev,current:w.current,totals,types,authors}}];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Monday": {
+      "main": [
+        [
+          {
+            "node": "Week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual": {
+      "main": [
+        [
+          {
+            "node": "This week",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly AI model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Weekly AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Week": {
+      "main": [
+        [
+          {
+            "node": "Opened issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Opened issues": {
+      "main": [
+        [
+          {
+            "node": "Closed issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Closed issues": {
+      "main": [
+        [
+          {
+            "node": "Opened PRs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Opened PRs": {
+      "main": [
+        [
+          {
+            "node": "Merged PRs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merged PRs": {
+      "main": [
+        [
+          {
+            "node": "Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stats": {
+      "main": [
+        [
+          {
+            "node": "Previous",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Previous": {
+      "main": [
+        [
+          {
+            "node": "Delta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delta": {
+      "main": [
+        [
+          {
+            "node": "Save week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save week": {
+      "main": [
+        [
+          {
+            "node": "Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly AI": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facts": {
+      "main": [
+        [
+          {
+            "node": "Weekly AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "This week": {
+      "main": [
+        [
+          {
+            "node": "New issues now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New issues now": {
+      "main": [
+        [
+          {
+            "node": "Closed issues now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Closed issues now": {
+      "main": [
+        [
+          {
+            "node": "New PRs now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New PRs now": {
+      "main": [
+        [
+          {
+            "node": "Merged PRs now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merged PRs now": {
+      "main": [
+        [
+          {
+            "node": "Preview groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "timezone": "Europe/Moscow",
+    "executionOrder": "v1"
+  },
+  "active": false
+}

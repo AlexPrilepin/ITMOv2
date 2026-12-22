@@ -1,0 +1,18 @@
+[
+  {
+    "issue_id": "7150945539",
+    "number": 9,
+    "title": "Иногда не работает",
+    "body": "",
+    "author": "AlexPrilepin",
+    "created_at": "2026-12-21T07:48:23Z",
+    "newcomer": false,
+    "type": "unknown",
+    "confidence": 0.5,
+    "route": "unknown",
+    "labels": [
+      "needs-triage"
+    ],
+    "comment": null
+  }
+]

@@ -1,0 +1,602 @@
+{
+  "name": "7.2 | Issues | Qwen",
+  "nodes": [
+    {
+      "id": "545a32ca-0da6-47d4-adb4-dbc825b991fc",
+      "name": "GitHub Issues",
+      "webhookId": "9c889d0c-04cd-4cda-b43c-591f5c6b76e2",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "AlexPrilepin"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "itmo-practice7-demo"
+        },
+        "events": [
+          "issues"
+        ],
+        "options": {}
+      }
+    },
+    {
+      "id": "61a25009-12bb-4510-904c-f0f37953e81d",
+      "name": "Issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e=$json.body?.repository ? $json.body : $json;\nif(e.repository?.full_name!==\"AlexPrilepin/itmo-practice7-demo\" || e.action!=='opened' || !e.issue || e.issue.pull_request) return [];\nconst i=e.issue;\nreturn [{json:{issue_id:String(i.id),number:i.number,title:i.title,body:i.body??'',author:i.user.login,\n created_at:i.created_at, newcomer:['NONE','FIRST_TIME_CONTRIBUTOR','FIRST_TIMER'].includes(i.author_association)}}];\n"
+      }
+    },
+    {
+      "id": "926aaa15-722e-4f7d-aef1-79e76916c1ae",
+      "name": "History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "processed_issues"
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.issue_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "e81031d4-edfd-4fa4-a306-96cf484773d3",
+      "name": "New issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const i=$('Issue').first().json;\nif($input.all().some(r=>r.json.issue_id===i.issue_id)) return [];\nreturn [{json:{title:i.title,body:i.body}}];"
+      }
+    },
+    {
+      "id": "f57375d1-cbe7-4441-90dd-0cc358a1733a",
+      "name": "Call classifier",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "SELECT_CLASSIFIER"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "title": "={{ $json.title }}",
+            "body": "={{ $json.body }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "title",
+              "displayName": "title",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "40093ef6-3201-4376-8d60-9a4b9615cacf",
+      "name": "Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const info=$('Issue').first().json;\nconst {type,confidence}=$json;\nconst known=['bug','task','feature'].includes(type) && Number.isFinite(confidence) && confidence>=0.8 && confidence<=1;\nconst route=known?type:'unknown';\nconst labels=[known?type:'needs-triage'];\nif(info.newcomer) labels.push('first-time-contributor');\nconst welcome=info.newcomer?'Добро пожаловать, @'+info.author+'! [Как участвовать](https://github.com/'+\"AlexPrilepin/itmo-practice7-demo\"+'/blob/HEAD/CONTRIBUTING.md)\\n\\n':'';\nconst msg={bug:'Спасибо за описание ошибки. Проверим воспроизведение.',task:'Спасибо за обращение. Разберём задачу.',feature:'Спасибо за предложение новой функции. Обсудим сценарий использования.'};\nreturn [{json:{...info,type,confidence,route,labels,comment:known?welcome+msg[type]:null}}];\n"
+      }
+    },
+    {
+      "id": "7bbd95e6-2eab-44b3-9433-6162260a8648",
+      "name": "Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cbf57533-ac59-4f97-a1c9-c207f45909dd",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "bug",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bug"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "094de877-fd57-4f67-a444-526f163ceebe",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "task"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "faa702c5-ab70-4708-a9c0-bf60de0357f5",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "feature",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "feature"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a4e3840a-eaea-4b81-bbe5-7d2b996643ee",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "unknown",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "unknown"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "28092729-6f69-4481-9478-55281c0dcd85",
+      "name": "Label bug",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        -215
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/AlexPrilepin/itmo-practice7-demo/issues/{{ $json.number }}/labels",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({labels:$json.labels}) }}"
+      }
+    },
+    {
+      "id": "2eed0022-4562-43be-bb93-392b03fc044d",
+      "name": "Label task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/AlexPrilepin/itmo-practice7-demo/issues/{{ $json.number }}/labels",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({labels:$json.labels}) }}"
+      }
+    },
+    {
+      "id": "d31cc2c8-125e-45c9-9cd4-c5cb7a98d53e",
+      "name": "Label feature",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        215
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/AlexPrilepin/itmo-practice7-demo/issues/{{ $json.number }}/labels",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({labels:$json.labels}) }}"
+      }
+    },
+    {
+      "id": "80b97fc6-3390-4be7-ba60-f3427fd66aaa",
+      "name": "Label unknown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        430
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/AlexPrilepin/itmo-practice7-demo/issues/{{ $json.number }}/labels",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({labels:$json.labels}) }}"
+      }
+    },
+    {
+      "id": "c401b42f-0e62-42a7-a7f8-ffea1f193a3e",
+      "name": "Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "executeOnce": true,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "url": "=https://api.github.com/repos/AlexPrilepin/itmo-practice7-demo/issues/{{ $('Issue').first().json.number }}/comments",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({body:$('Route').first().json.comment}) }}"
+      }
+    },
+    {
+      "id": "4638f804-5a8f-4934-a635-bcd67b63d653",
+      "name": "Remember",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": false,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "processed_issues"
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Issue').first().json.issue_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue_id": "={{ $('Issue').first().json.issue_id }}",
+            "author": "={{ $('Issue').first().json.author }}",
+            "created_at": "={{ $('Issue').first().json.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "issue_id",
+              "displayName": "issue_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "GitHub Issues": {
+      "main": [
+        [
+          {
+            "node": "Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issue": {
+      "main": [
+        [
+          {
+            "node": "History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "History": {
+      "main": [
+        [
+          {
+            "node": "New issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New issue": {
+      "main": [
+        [
+          {
+            "node": "Call classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call classifier": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Type": {
+      "main": [
+        [
+          {
+            "node": "Label bug",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label feature",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Label unknown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label bug": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label task": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label feature": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label unknown": {
+      "main": [
+        [
+          {
+            "node": "Remember",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply": {
+      "main": [
+        [
+          {
+            "node": "Remember",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "timezone": "Europe/Moscow",
+    "executionOrder": "v1"
+  },
+  "active": false
+}

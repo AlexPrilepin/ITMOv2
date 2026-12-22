@@ -1,0 +1,91 @@
+{
+  "issues": [
+    {
+      "issue": 10,
+      "execution": 32,
+      "type": "bug",
+      "confidence": 0.95,
+      "label": "bug",
+      "reply": true
+    },
+    {
+      "issue": 11,
+      "execution": 36,
+      "type": "task",
+      "confidence": 0.95,
+      "label": "task",
+      "reply": true
+    },
+    {
+      "issue": 12,
+      "execution": 40,
+      "type": "feature",
+      "confidence": 0.95,
+      "label": "feature",
+      "reply": true
+    },
+    {
+      "issue": 13,
+      "execution": 43,
+      "type": "unknown",
+      "confidence": 0.5,
+      "label": "needs-triage",
+      "reply": false
+    }
+  ],
+  "weekly": {
+    "execution": 56,
+    "steps": [
+      "Opened issues",
+      "Closed issues",
+      "Opened PRs",
+      "Merged PRs",
+      "Stats",
+      "Previous",
+      "Delta",
+      "Save week",
+      "Facts",
+      "Weekly AI",
+      "HTML",
+      "Gmail",
+      "Preview groups"
+    ],
+    "Delta": {
+      "week": "2026-12-14",
+      "last": "2026-12-20",
+      "prev": "2026-12-07",
+      "current": false,
+      "totals": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "types": {},
+      "authors": {},
+      "diff": [
+        -2,
+        -1,
+        -1,
+        0
+      ],
+      "baseline": "тестовая запись"
+    },
+    "Preview groups": {
+      "week": "2026-12-14",
+      "last": "2026-12-20",
+      "prev": "2026-12-07",
+      "current": false,
+      "totals": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "types": {},
+      "authors": {}
+    },
+    "note": "За неделю никто не создавал и не закрывал задачи, не открывал и не объединял PR. Закрытых задач на 1 меньше по сравнению с тестовой неделей.",
+    "source": "model"
+  }
+}
